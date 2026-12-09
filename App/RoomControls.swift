@@ -14,6 +14,14 @@ import SwiftUI
     @Published var tuning = RoomTuning.load() {
         didSet { if oldValue != tuning { tuning.save() } }
     }
+    @Published var trackingOptions = RoomTrackingOptions() {
+        didSet {
+            guard oldValue != trackingOptions else { return }
+            trackingOptions.save()
+            trackingOptionsChanged()
+        }
+    }
+    var trackingOptionsChanged: () -> Void = {}
     var toggleTracking: () -> Void = {}
     var center: () -> Void = {}
     var markLens: (CGPoint) -> Void = { _ in }
@@ -211,6 +219,11 @@ struct RoomControls: View {
                 Button("Locate inner camera") { locating = true }
                     .disabled(!model.liveHinge)
             }
+            Divider()
+            Toggle("Face & head fallback",isOn: $model.trackingOptions.usesFaceFallback)
+                .accessibilityHint("Use head movement when the eyes are unclear.")
+            Toggle("Keep room visible",isOn: $model.trackingOptions.keepsRoomVisible)
+                .accessibilityHint("Keep the last viewpoint clear while the camera searches.")
         }.font(.subheadline)
     }
 

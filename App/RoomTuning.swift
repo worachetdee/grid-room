@@ -1,6 +1,27 @@
 import Foundation
 import simd
 
+struct RoomTrackingOptions: Equatable {
+    var usesFaceFallback: Bool
+    var keepsRoomVisible: Bool
+    private static let faceKey = "useFaceTrackingFallback"
+    private static let visibleKey = "keepRoomVisibleOnTrackingLoss"
+
+    init(defaults: UserDefaults = .standard) {
+        usesFaceFallback = defaults.object(forKey: Self.faceKey) as? Bool ?? true
+        keepsRoomVisible = defaults.object(forKey: Self.visibleKey) as? Bool ?? true
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(usesFaceFallback,forKey: Self.faceKey)
+        defaults.set(keepsRoomVisible,forKey: Self.visibleKey)
+    }
+
+    func showsLossNotice(in state: EyeAlignment.State) -> Bool {
+        !keepsRoomVisible && (state == .searching || state == .holding)
+    }
+}
+
 struct RoomTuning: Equatable, Codable {
     enum Axis: Int, CaseIterable, Identifiable {
         case horizontal, height, depth

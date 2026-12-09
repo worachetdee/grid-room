@@ -69,6 +69,61 @@ final class FaceViewpointTests: XCTestCase {
         XCTAssertEqual(tracker.state(at: 2.05),.holding)
     }
 
+    func testSwitchingFaceFallbackWhileEyesAreMissing() throws {
+        var tracker = FaceViewpointTracker()
+        let id = UUID(), face = translated(0,0.03,-0.5)
+        let left = translated(-0.032,0.024,0.032), right = translated(0.032,0.024,0.032)
+        func frame(_ i: Int, closed: Bool) {
+            let time = Double(i)/30
+            tracker.observe(id: id,face: face,left: left,right: right,eyesClosed: closed,
+                            view: matrix_identity_float4x4,mount: mount,captured: time,now: time)
+        }
+        frame(0,closed: false)
+        frame(1,closed: false)
+        frame(2,closed: true)
+        XCTAssertEqual(tracker.state(at: 2.0/30),.estimatingFace)
+        let held = try XCTUnwrap(tracker.filter.position)
+        tracker.usesFaceFallback = false
+        XCTAssertEqual(tracker.state(at: 2.0/30),.holding)
+        for i in 3...90 { frame(i,closed: true) }
+        XCTAssertEqual(tracker.filter.position,held)
+        XCTAssertEqual(tracker.state(at: 3),.holding)
+        frame(91,closed: false)
+        frame(92,closed: false)
+        XCTAssertEqual(tracker.state(at: 92.0/30),.following)
+        tracker.resetSession()
+        frame(93,closed: true)
+        frame(94,closed: true)
+        XCTAssertEqual(tracker.state(at: 94.0/30),.searching)
+        tracker.usesFaceFallback = true
+        frame(95,closed: true)
+        frame(96,closed: true)
+        XCTAssertEqual(tracker.state(at: 96.0/30),.estimatingFace)
+    }
+
+    func testLossNoticeAndTrackingPreferencesAreIndependent() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var options = RoomTrackingOptions(defaults: defaults)
+        XCTAssertTrue(options.usesFaceFallback)
+        XCTAssertTrue(options.keepsRoomVisible)
+        for useFace in [false,true] {
+            options.usesFaceFallback = useFace
+            for keepVisible in [false,true] {
+                options.keepsRoomVisible = keepVisible
+                for state in [EyeAlignment.State.searching,.holding] {
+                    XCTAssertEqual(options.showsLossNotice(in: state),!keepVisible)
+                }
+                for state in [EyeAlignment.State.following,.estimatingFace,.reacquiring,.off,.permission,.denied,.unsupported,.failed] {
+                    XCTAssertFalse(options.showsLossNotice(in: state))
+                }
+                options.save(to: defaults)
+                XCTAssertEqual(RoomTrackingOptions(defaults: defaults),options)
+            }
+        }
+    }
+
     func testNewFaceStartsWithItsOwnAnchorAndInvalidPoseCannotRefreshTracking() throws {
         var tracker = FaceViewpointTracker()
         let first = UUID(), second = UUID()

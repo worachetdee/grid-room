@@ -10,7 +10,9 @@ The app tracks one face. It averages the two ARKit eye positions, transforms tha
 
 The tracker samples up to 30 times per second. In **Live eyes** mode it remembers the eye midpoint in the face anchor's coordinate system. During a blink or an invalid eye reading, **Face estimate** applies the current head rotation and translation to that saved point. If the first usable frames contain only a tracked face, it starts from the anchor's center. The same motion filter feeds both screens in either mode. The app discards the learned offset when the face anchor changes or the camera session stops. [ARKit face coordinates](https://developer.apple.com/documentation/arkit/arfaceanchor)
 
-If the camera loses the whole face, the room holds its last pose. After about 0.35 seconds the status changes to **Reacquiring face**. If 0.8 seconds pass without a fresh usable camera observation, the upper view blurs. Two consistent observations can restore tracking from either the face or the eyes. The app processes camera data on the device.
+**Tune → Face & head fallback** controls whether face-only readings can update the viewpoint. With it off, the app waits for a usable eye pair. **Tune → Keep room visible** controls how the room appears during that wait. Both switches default to on and each choice persists across launches.
+
+If the camera loses the whole face, the room holds its last viewpoint and you can still drag the cube. After about 0.35 seconds the status changes to **Reacquiring face**, then to **Last tracked pose** after 0.8 seconds. With **Keep room visible** off, the upper screen also blurs at that point and during initial acquisition. Two consistent observations from an enabled source can restore tracking. The app processes camera data on the device.
 
 Tap **Center view** while seated straight to set the horizontal origin. Measured eye height and distance still determine how much of the cube's top and sides you see. **Tune** scales sideways movement first, then applies horizontal, height, and depth offsets. Each offset spans ±150 mm in 1 mm steps. The physical display scale is estimated, so these are approximate corrections. [Tracking implementation](../Tracking/EyeAlignment.swift) · [Offset and sensitivity settings](../App/RoomTuning.swift)
 
@@ -40,6 +42,7 @@ When you touch the cube, the app estimates the visible surface point under your 
 | Drag a visible face slowly across the hinge and back. | The grabbed part follows your finger through the seam. The rest of the cube can span both screens. |
 | Open the phone fully and lean again. | The view becomes a single overhead plan. The cube and floor outline align from above. |
 | Half-fold again, close your eyes briefly, and lean while the inner camera can see your face. | The status can switch to **Face estimate**. The readouts and cube perspective continue to follow your head. |
-| Cover the inner camera for more than a second. | The top panel displays **Eyes not detected**. Uncover the lens and face it to resume. |
+| With **Keep room visible** on, cover the inner camera for more than a second and drag the cube. | The room stays clear, the cube follows your finger, and the status shows **Last tracked pose**. Uncover the lens and lean to see perspective updates resume. |
+| Turn **Keep room visible** off during that dropout. | The upper panel displays **Eyes not detected**. Switching it on again clears the overlay immediately. |
 
 The simulator can reproduce the first three views using **Tune → 90°** and a drag on empty space for a simulated lean. Use **180°** for the flat view. A physical device is needed to check the camera, lens placement, and hinge readings together. [Projection tests](../Tests/RoomTests.swift) · [Gesture and rendering tests](../UITests/RoomUITests.swift)

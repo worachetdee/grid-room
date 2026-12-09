@@ -155,6 +155,14 @@ struct EyePoseFilter {
 /// A reliable eye pair gives us a point attached to the head. During a blink
 /// we can still move that point with each newly tracked face transform.
 struct FaceViewpointTracker {
+    var usesFaceFallback = true {
+        didSet {
+            guard oldValue && !usesFaceFallback else { return }
+            // A face-only observation cannot confirm an eyes-only acquisition.
+            if source == .estimatingFace { filter.interrupt() }
+            else { filter.requireConfirmation() }
+        }
+    }
     private(set) var filter = EyePoseFilter()
     private var anchorID: UUID?
     private var learnedMidpoint: SIMD4<Float>?
@@ -171,6 +179,7 @@ struct FaceViewpointTracker {
             anchorID = id
         }
         let measured = eyesClosed ? nil : CameraMount.eyeMidpoint(left: left,right: right)
+        guard measured != nil || usesFaceFallback else { return }
         let point = measured ?? learnedMidpoint ?? SIMD4(0,0,0,1)
         let offset = CameraMount.cameraOffset(of: point,face: face,view: view)
         guard let pose = mount.tablePosition(of: offset),
@@ -189,6 +198,12 @@ struct FaceViewpointTracker {
         filter.interrupt()
         learnedMidpoint = nil
         anchorID = nil
+    }
+
+    mutating func resetSession() {
+        interrupt()
+        filter = EyePoseFilter()
+        source = .searching
     }
 }
 
@@ -233,6 +248,12 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
     private(set) var center = SeatedCenter()
     var eye: SIMD3<Float>? { viewpoint.filter.position.map(center.viewpoint) }
 
+    func useFaceFallback(_ enabled: Bool) {
+        guard viewpoint.usesFaceFallback != enabled else { return }
+        viewpoint.usesFaceFallback = enabled
+        expireStaleTracking(at: CACurrentMediaTime())
+    }
+
     func beginCentering(at now: TimeInterval) {
         guard state.hasLivePose else { return }
         center.begin(at: now)
@@ -254,7 +275,7 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
         requested = enabled
         guard enabled else {
             stopSession()
-            viewpoint = FaceViewpointTracker()
+            viewpoint.resetSession()
             center = SeatedCenter()
             state = .off
             return
@@ -297,7 +318,7 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
     private func fail(_ reason: State) {
         requested = false
         stopSession()
-        viewpoint = FaceViewpointTracker()
+        viewpoint.resetSession()
         center = SeatedCenter()
         state = reason
     }

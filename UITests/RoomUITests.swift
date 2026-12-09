@@ -100,6 +100,32 @@ final class RoomUITests: XCTestCase {
         snapshot("Folded room",app)
     }
 
+    func testTrackingSwitchesPersistAfterRelaunch() throws {
+        let app = XCUIApplication()
+        func openTrackingOptions() {
+            app.launch()
+            app.buttons["tune"].tap()
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        openTrackingOptions()
+        let face = app.switches["Face & head fallback"]
+        let visible = app.switches["Keep room visible"]
+        let originalFace = try XCTUnwrap(face.value as? String)
+        let originalVisible = try XCTUnwrap(visible.value as? String)
+        func flip(_ toggle: XCUIElement) {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93,dy: 0.5)).tap()
+        }
+        flip(face)
+        XCTAssertEqual(visible.value as? String,originalVisible)
+        flip(visible)
+        app.terminate()
+        openTrackingOptions()
+        XCTAssertEqual(face.value as? String,originalFace == "1" ? "0" : "1")
+        XCTAssertEqual(visible.value as? String,originalVisible == "1" ? "0" : "1")
+        flip(face)
+        flip(visible)
+    }
+
     private func snapshot(_ name: String,_ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name

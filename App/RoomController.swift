@@ -59,10 +59,16 @@ final class RoomController: UIViewController {
         controls.didMove(toParent: self)
 
         model.eyeState = tracker.state
+        tracker.useFaceFallback(model.trackingOptions.usesFaceFallback)
+        model.trackingOptionsChanged = { [weak self] in
+            guard let self else { return }
+            self.tracker.useFaceFallback(self.model.trackingOptions.usesFaceFallback)
+            self.loss.isHidden = !self.model.trackingOptions.showsLossNotice(in: self.model.eyeState)
+        }
         tracker.onStateChange = { [weak self] state in
             guard let self else { return }
             self.model.eyeState = state
-            self.loss.isHidden = state != .searching && state != .holding
+            self.loss.isHidden = !self.model.trackingOptions.showsLossNotice(in: state)
             self.view.setNeedsLayout()
         }
         model.toggleTracking = { [weak self] in
@@ -153,7 +159,7 @@ final class RoomController: UIViewController {
         if model.degrees != degrees { model.degrees = degrees }
         var projection = FoldProjection(aspect: Float(size.width/size.height),
                                         seam: Float(1-2*layout.split/size.height),opening: opening)
-        let raw = tracker.state.enabled ? (tracker.eye ?? RoomModel.home) : model.manualEye
+        let raw = tracker.state.enabled ? (tracker.eye ?? model.manualEye) : model.manualEye
         let adjusted = model.tuning.apply(to: raw,metresPerUnit: layout.metresPerUnit)
         projection.trackedEye = adjusted
         let now = CACurrentMediaTime()
