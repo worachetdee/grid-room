@@ -17,6 +17,7 @@
 		93DC313D50718B15834277D4 /* EyeAlignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771D9DE4C56EB6B9D2B3B811 /* EyeAlignment.swift */; };
 		9F00AC1D70D007060D40369E /* RoomTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E3906141386C6C08569094 /* RoomTuning.swift */; };
 		C0574FA1D0CAB09616E7F23A /* RoomUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B3720C4153E19DFB1566AA /* RoomUITests.swift */; };
+		CD410A94FCAAB56935E26315 /* FaceViewpointTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0065D09100BF12A6B5E3DE /* FaceViewpointTests.swift */; };
 		D74D08867C6D403E5DA01589 /* FoldProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE95DB87373FAAB6FC69055D /* FoldProjection.swift */; };
 		F95B208A1431BA092A8F88D5 /* FoldLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4513ED757618695BC86B0E /* FoldLayout.swift */; };
 		FEF0870E58B5987B32F6EE5E /* GridScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CDE66A494682AD7874C1483 /* GridScene.swift */; };
@@ -57,6 +58,7 @@
 		AE95DB87373FAAB6FC69055D /* FoldProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldProjection.swift; sourceTree = "<group>"; };
 		E3E3906141386C6C08569094 /* RoomTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomTuning.swift; sourceTree = "<group>"; };
 		F7392721952122FCB4D8F8E6 /* GridRoomTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GridRoomTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF0065D09100BF12A6B5E3DE /* FaceViewpointTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceViewpointTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -95,6 +97,7 @@
 		519C670D1C0BAB25DDA57D03 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				FF0065D09100BF12A6B5E3DE /* FaceViewpointTests.swift */,
 				688B9294C0A4BC345313514B /* RoomTests.swift */,
 			);
 			path = Tests;
@@ -263,6 +266,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CD410A94FCAAB56935E26315 /* FaceViewpointTests.swift in Sources */,
 				18192CB13772982A4A2C6127 /* RoomTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -395,7 +399,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Grid Room";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Grid Room uses the front camera to align the room with your eyes. Camera images stay on this device.";
@@ -510,7 +514,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Grid Room";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Grid Room uses the front camera to align the room with your eyes. Camera images stay on this device.";

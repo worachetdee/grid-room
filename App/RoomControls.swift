@@ -91,7 +91,7 @@ struct RoomControls: View {
                 VStack(alignment: .leading,spacing: 3) {
                     Text("Grid Room").font(.system(size: 24,weight: .semibold,design: .rounded))
                     HStack(spacing: 6) {
-                        Circle().fill(model.eyeState == .following ? mint : .secondary).frame(width: 6,height: 6)
+                        Circle().fill(model.eyeState.hasLivePose ? mint : .secondary).frame(width: 6,height: 6)
                         Text(mode)
                         Text("·")
                         Text(model.degrees >= 178 ? "Overhead" : "\(model.degrees)° fold")
@@ -146,7 +146,7 @@ struct RoomControls: View {
                             Label(centerTitle,systemImage: "scope").frame(minHeight: 42)
                                 .padding(.horizontal,12)
                         }.background(.white.opacity(0.10),in: RoundedRectangle(cornerRadius: 10))
-                        .disabled(model.eyeState.enabled && model.eyeState != .following || centering)
+                        .disabled(model.eyeState.enabled && !model.eyeState.hasLivePose || centering)
                         .accessibilityIdentifier("center")
                     }.font(.subheadline.weight(.semibold))
                     if model.needsLens && model.eyeState.enabled {
@@ -226,6 +226,8 @@ struct RoomControls: View {
     private var mode: String {
         switch model.eyeState {
         case .following: return "Live eyes"
+        case .estimatingFace: return "Face estimate"
+        case .reacquiring: return "Reacquiring face"
         case .searching, .permission: return "Acquiring eyes"
         case .holding: return "Last tracked pose"
         default: return "Manual"
@@ -241,9 +243,8 @@ struct RoomControls: View {
     }
     private var hint: String {
         if model.centerStatus == .retry { return "Look toward the camera and center again." }
-        if model.eyeState == .following {
-            return centering ? "Sit straight and hold still." : "Drag the cube across the fold, then lean to see its depth."
-        }
+        if centering { return "Sit straight and hold still." }
+        if model.eyeState == .following { return "Drag the cube across the fold, then lean to see its depth." }
         if model.eyeState == .unsupported || model.eyeState == .off {
             return "Drag cube to move · Drag grid to lean · Pinch for distance"
         }
