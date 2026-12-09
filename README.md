@@ -6,6 +6,8 @@ A standalone Swift and SceneKit demo of eye-tracked perspective on a folding iPh
 
 The two screenshots use manual eye positions. On a compatible iPhone, ARKit supplies the midpoint between your eyes. Moving your head changes the perspective. Looking sideways with your head still keeps the viewpoint steady.
 
+The [experiment timeline](docs/experiment-timeline.md) follows the prototype from Touchline’s first curved kick to a room that can follow the lens filming it.
+
 ## Run
 
 This project was built with Xcode 27.2 and targets iOS 17 or later. The checked-in Xcode project includes the shared **GridRoom** scheme.
