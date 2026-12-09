@@ -1,0 +1,2 @@
+// Developers can set DEVELOPMENT_TEAM in this optional local file.
+#include? "Signing.local.xcconfig"
