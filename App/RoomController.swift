@@ -8,6 +8,7 @@ final class RoomController: UIViewController {
     private let panels = [SCNView(), SCNView()]
     private let cameras = [SCNNode(), SCNNode()]
     private let loss = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let lossLabel = UILabel()
     private let model = RoomModel()
     private lazy var controls = UIHostingController(rootView: RoomControls(model: model))
     private lazy var tracker = EyeAlignment(layer: view.layer)
@@ -40,7 +41,7 @@ final class RoomController: UIViewController {
         }
         loss.isHidden = true
         loss.isUserInteractionEnabled = false
-        let label = UILabel()
+        let label = lossLabel
         label.text = "Eyes not detected"
         label.textColor = .white
         label.font = .preferredFont(forTextStyle: .headline)
@@ -60,9 +61,11 @@ final class RoomController: UIViewController {
 
         model.eyeState = tracker.state
         tracker.useFaceFallback(model.trackingOptions.usesFaceFallback)
+        applyTrackingTarget()
         model.trackingOptionsChanged = { [weak self] in
             guard let self else { return }
             self.tracker.useFaceFallback(self.model.trackingOptions.usesFaceFallback)
+            self.applyTrackingTarget()
             self.loss.isHidden = !self.model.trackingOptions.showsLossNotice(in: self.model.eyeState)
         }
         tracker.onStateChange = { [weak self] state in
@@ -151,6 +154,12 @@ final class RoomController: UIViewController {
         drawRoom()
     }
 
+    private func applyTrackingTarget() {
+        let options = model.trackingOptions
+        tracker.configureLandmarks(bodyFallback: options.usesBodyFallback,filmingLens: options.tracksFilmingLens)
+        lossLabel.text = options.tracksFilmingLens ? "Camera markers not detected" : "Eyes not detected"
+    }
+
     private func drawRoom() {
         guard let layout, layout.metresPerUnit > 0, layout.size.width > 0 else { return }
         let size = layout.size
@@ -160,7 +169,7 @@ final class RoomController: UIViewController {
         var projection = FoldProjection(aspect: Float(size.width/size.height),
                                         seam: Float(1-2*layout.split/size.height),opening: opening)
         let raw = tracker.state.enabled ? (tracker.eye ?? model.manualEye) : model.manualEye
-        let adjusted = model.tuning.apply(to: raw,metresPerUnit: layout.metresPerUnit)
+        let adjusted = tracker.tracksFilmingLens && tracker.state.enabled ? raw : model.tuning.apply(to: raw,metresPerUnit: layout.metresPerUnit)
         projection.trackedEye = adjusted
         let now = CACurrentMediaTime()
         if now >= nextReadout {

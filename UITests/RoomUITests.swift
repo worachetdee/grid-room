@@ -108,22 +108,36 @@ final class RoomUITests: XCTestCase {
             app.scrollViews.firstMatch.swipeUp()
         }
         openTrackingOptions()
+        app.buttons["Viewer"].tap()
         let face = app.switches["Face & head fallback"]
         let visible = app.switches["Keep room visible"]
+        let body = app.switches["Shoulder & torso fallback"]
+        let originalBody = try XCTUnwrap(body.value as? String)
         let originalFace = try XCTUnwrap(face.value as? String)
         let originalVisible = try XCTUnwrap(visible.value as? String)
         func flip(_ toggle: XCUIElement) {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93,dy: 0.5)).tap()
         }
+        flip(body)
         flip(face)
         XCTAssertEqual(visible.value as? String,originalVisible)
         flip(visible)
         app.terminate()
         openTrackingOptions()
+        XCTAssertEqual(body.value as? String,originalBody == "1" ? "0" : "1")
         XCTAssertEqual(face.value as? String,originalFace == "1" ? "0" : "1")
         XCTAssertEqual(visible.value as? String,originalVisible == "1" ? "0" : "1")
         flip(face)
+        flip(body)
         flip(visible)
+        app.buttons["Filming camera"].tap()
+        XCTAssertTrue(app.buttons["Share lens card"].exists)
+        XCTAssertFalse(body.exists)
+        app.terminate()
+        openTrackingOptions()
+        XCTAssertTrue(app.buttons["Share lens card"].exists)
+        app.buttons["Viewer"].tap()
+        XCTAssertTrue(body.exists)
     }
 
     private func snapshot(_ name: String,_ app: XCUIApplication) {

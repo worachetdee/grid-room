@@ -10,11 +10,23 @@ The app tracks one face. It averages the two ARKit eye positions, transforms tha
 
 The tracker samples up to 30 times per second. In **Live eyes** mode it remembers the eye midpoint in the face anchor's coordinate system. During a blink or an invalid eye reading, **Face estimate** applies the current head rotation and translation to that saved point. If the first usable frames contain only a tracked face, it starts from the anchor's center. The same motion filter feeds both screens in either mode. The app discards the learned offset when the face anchor changes or the camera session stops. [ARKit face coordinates](https://developer.apple.com/documentation/arkit/arfaceanchor)
 
-**Tune → Face & head fallback** controls whether face-only readings can update the viewpoint. With it off, the app waits for a usable eye pair. **Tune → Keep room visible** controls how the room appears during that wait. Both switches default to on and each choice persists across launches.
+**Tune → Face & head fallback** controls whether face-only readings can update the viewpoint. An independent **Shoulder & torso fallback** can supply **Body estimate** when higher-priority readings drop out. Turn both fallbacks off for eyes-only tracking. **Tune → Keep room visible** controls how the room appears during that wait. All three switches default to on for new installations. An upgrade honors a saved eyes-only preference.
 
-If the camera loses the whole face, the room holds its last viewpoint and you can still drag the cube. After about 0.35 seconds the status changes to **Reacquiring face**, then to **Last tracked pose** after 0.8 seconds. With **Keep room visible** off, the upper screen also blurs at that point and during initial acquisition. Two consistent observations from an enabled source can restore tracking. The app processes camera data on the device.
+If the camera loses all enabled viewpoint sources, the room holds its last viewpoint and you can still drag the cube. After about 0.35 seconds the status changes to **Reacquiring viewer**, then to **Last tracked pose** after 0.8 seconds. With **Keep room visible** off, the upper screen also blurs at that point and during initial acquisition. Two consistent observations from an enabled source can restore tracking. The app processes camera data on the device.
 
 Tap **Center view** while seated straight to set the horizontal origin. Measured eye height and distance still determine how much of the cube's top and sides you see. **Tune** scales sideways movement first, then applies horizontal, height, and depth offsets. Each offset spans ±150 mm in 1 mm steps. The physical display scale is estimated, so these are approximate corrections. [Tracking implementation](../Tracking/EyeAlignment.swift) · [Offset and sensitivity settings](../App/RoomTuning.swift)
+
+## Upper-body fallback
+
+The same front-camera stream feeds a Vision body-pose request. With a single person in view, the tracker uses a confident shoulder pair, or a previously calibrated hip pair. Before calibration, shoulder width supplies a rough distance. When it sees a face and body together it learns the apparent body width and the offset to the eyes for that seat. Turning sideways can foreshorten the shoulders and affect the estimate. For a demo, start facing the Duo with both shoulders visible. [Apple Vision body pose](https://developer.apple.com/documentation/vision/vndetecthumanbodyposerequest)
+
+Body detection runs periodically alongside reliable face readings and up to ten times per second during a dropout. The detector processes one image at a time off the display thread. Fresh eye or face readings take precedence over delayed body results. Calibration clears on camera interruptions, changes of face anchor or a tracking target change.
+
+## Filming-camera viewpoint
+
+Select **Filming camera** to track the active recording lens of another device. The card places a 28 mm QR square on each side of the lens, with 100 mm between their centers. The app projects the four corners of each square onto calibrated camera rays. Their diagonal intersection and known edge length determine each center in 3D. A pair with a plausible separation supplies the midpoint at the card opening. Center the opening on the lens and keep the card close to its front surface. [Printable filming lens card](../App/Resources/FilmingLensCard.pdf)
+
+The lens target uses its physical table coordinates directly. Seated centering, viewer sensitivity, and eye offsets apply only to the viewer. Losing either marker holds the last viewpoint while the Duo searches. **Keep room visible** controls whether the upper panel blurs during a loss. At full opening, both tracking targets use the overhead plan.
 
 ## Why the lower screen shows depth
 

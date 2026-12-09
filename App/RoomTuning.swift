@@ -3,17 +3,26 @@ import simd
 
 struct RoomTrackingOptions: Equatable {
     var usesFaceFallback: Bool
+    var usesBodyFallback: Bool
+    var tracksFilmingLens: Bool
     var keepsRoomVisible: Bool
+    private static let lensKey = "trackFilmingLens"
     private static let faceKey = "useFaceTrackingFallback"
+    private static let bodyKey = "useUpperBodyFallback"
     private static let visibleKey = "keepRoomVisibleOnTrackingLoss"
 
     init(defaults: UserDefaults = .standard) {
+        tracksFilmingLens = defaults.bool(forKey: Self.lensKey)
         usesFaceFallback = defaults.object(forKey: Self.faceKey) as? Bool ?? true
+        // Honor a saved eyes-only choice when upgrading from a face-only build.
+        usesBodyFallback = defaults.object(forKey: Self.bodyKey) as? Bool ?? usesFaceFallback
         keepsRoomVisible = defaults.object(forKey: Self.visibleKey) as? Bool ?? true
     }
 
     func save(to defaults: UserDefaults = .standard) {
+        defaults.set(tracksFilmingLens,forKey: Self.lensKey)
         defaults.set(usesFaceFallback,forKey: Self.faceKey)
+        defaults.set(usesBodyFallback,forKey: Self.bodyKey)
         defaults.set(keepsRoomVisible,forKey: Self.visibleKey)
     }
 

@@ -114,8 +114,9 @@ struct EyePoseFilter {
     }
 
     mutating func accept(_ sample: SIMD3<Float>, metresPerUnit: Float,
-                         captured: TimeInterval, now: TimeInterval) -> Bool {
-        guard (0...0.18).contains(now-captured), captured > (lastTracked ?? -.infinity),
+                         captured: TimeInterval, now: TimeInterval, maxAge: TimeInterval = 0.18,
+                         confirmationWindow: TimeInterval = 0.14) -> Bool {
+        guard (0...maxAge).contains(now-captured), captured > (lastTracked ?? -.infinity),
               captured > (candidate?.time ?? -.infinity) else { return false }
         let dt = Float(captured-(lastTracked ?? captured))
         // Confirm initial acquisition, a return after loss, or an implausibly
@@ -126,7 +127,7 @@ struct EyePoseFilter {
         if !continuous {
             let confirmed = candidate.map {
                 let gap = captured-$0.time
-                return gap <= 0.14 && simd_distance(sample,$0.position)*metresPerUnit <= 0.012 + 1.8*Float(gap)
+                return gap <= confirmationWindow && simd_distance(sample,$0.position)*metresPerUnit <= 0.012 + 1.8*Float(gap)
             } == true
             guard confirmed else {
                 candidate = (sample,captured)
@@ -168,10 +169,13 @@ struct FaceViewpointTracker {
     private var learnedMidpoint: SIMD4<Float>?
     private var source = EyeAlignment.State.searching
 
+    private var lastHeadObservation = -Double.infinity
+
+    @discardableResult
     mutating func observe(id: UUID, face: simd_float4x4, left: simd_float4x4,
                           right: simd_float4x4, eyesClosed: Bool, view: simd_float4x4,
-                          mount: CameraMount, captured: TimeInterval, now: TimeInterval) {
-        guard (0...0.18).contains(now-captured), captured > (filter.lastTracked ?? -.infinity) else { return }
+                          mount: CameraMount, captured: TimeInterval, now: TimeInterval) -> SIMD3<Float>? {
+        guard (0...0.18).contains(now-captured), captured > (filter.lastTracked ?? -.infinity) else { return nil }
         if anchorID != id {
             filter.requireConfirmation()
             learnedMidpoint = nil
@@ -179,13 +183,27 @@ struct FaceViewpointTracker {
             anchorID = id
         }
         let measured = eyesClosed ? nil : CameraMount.eyeMidpoint(left: left,right: right)
-        guard measured != nil || usesFaceFallback else { return }
+        guard measured != nil || usesFaceFallback else { return nil }
         let point = measured ?? learnedMidpoint ?? SIMD4(0,0,0,1)
         let offset = CameraMount.cameraOffset(of: point,face: face,view: view)
         guard let pose = mount.tablePosition(of: offset),
-              filter.accept(pose,metresPerUnit: mount.metresPerUnit,captured: captured,now: now) else { return }
+              filter.accept(pose,metresPerUnit: mount.metresPerUnit,captured: captured,now: now) else { return nil }
+        lastHeadObservation = captured
         if let measured { learnedMidpoint = measured }
         source = measured == nil ? .estimatingFace : .following
+        return offset
+    }
+
+    mutating func observeLandmark(_ offset: SIMD3<Float>, filmingLens: Bool, mount: CameraMount, captured: TimeInterval, now: TimeInterval) {
+        guard filmingLens || captured-lastHeadObservation > 0.18, let position = mount.tablePosition(of: offset),
+              filter.accept(position,metresPerUnit: mount.metresPerUnit,captured: captured,now: now,
+                            maxAge: 0.35,confirmationWindow: 0.35) else { return }
+        source = filmingLens ? .filmingLens : .estimatingBody
+    }
+
+    mutating func stopBodyEstimates() {
+        if source == .estimatingBody { filter.interrupt() }
+        else { filter.requireConfirmation() }
     }
 
     func state(at now: TimeInterval) -> EyeAlignment.State {
@@ -196,6 +214,7 @@ struct FaceViewpointTracker {
 
     mutating func interrupt() {
         filter.interrupt()
+        lastHeadObservation = -.infinity
         learnedMidpoint = nil
         anchorID = nil
     }
@@ -209,11 +228,11 @@ struct FaceViewpointTracker {
 
 final class EyeAlignment: NSObject, ARSessionDelegate {
     enum State: Equatable {
-        case off, permission, searching, following, estimatingFace, reacquiring, holding, denied, unsupported, failed
-        var hasLivePose: Bool { self == .following || self == .estimatingFace }
+        case off, permission, searching, following, estimatingFace, estimatingBody, filmingLens, reacquiring, holding, denied, unsupported, failed
+        var hasLivePose: Bool { self == .following || self == .estimatingFace || self == .estimatingBody || self == .filmingLens }
         var enabled: Bool {
             switch self {
-            case .permission, .searching, .following, .estimatingFace, .reacquiring, .holding: return true
+            case .permission, .searching, .following, .estimatingFace, .estimatingBody, .filmingLens, .reacquiring, .holding: return true
             default: return false
             }
         }
@@ -224,7 +243,9 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
             case .searching: return "Look toward the inner camera."
             case .following: return "Following your eyes."
             case .estimatingFace: return "Using your face position to estimate eye height and distance."
-            case .reacquiring: return "Reacquiring your face."
+            case .filmingLens: return "Following the filming lens between the two markers."
+            case .estimatingBody: return "Estimating your viewpoint from your upper body."
+            case .reacquiring: return "Looking for a fresh viewpoint."
             case .holding: return "Holding the last view. Face the camera to resume."
             case .denied: return "Allow camera access in Settings to use eye alignment."
             case .unsupported: return "Face tracking is unavailable on this device."
@@ -245,8 +266,11 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
     private var lastSlot = -1
     private var interrupted = false
     private var viewpoint = FaceViewpointTracker()
+    private let landmarks = CameraLandmarkDetector()
+    private var usesBodyFallback = false
+    private(set) var tracksFilmingLens = false
     private(set) var center = SeatedCenter()
-    var eye: SIMD3<Float>? { viewpoint.filter.position.map(center.viewpoint) }
+    var eye: SIMD3<Float>? { tracksFilmingLens ? viewpoint.filter.position : viewpoint.filter.position.map(center.viewpoint) }
 
     func useFaceFallback(_ enabled: Bool) {
         guard viewpoint.usesFaceFallback != enabled else { return }
@@ -254,12 +278,25 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
         expireStaleTracking(at: CACurrentMediaTime())
     }
 
+    func configureLandmarks(bodyFallback: Bool, filmingLens: Bool) {
+        guard bodyFallback != usesBodyFallback || filmingLens != tracksFilmingLens else { return }
+        landmarks.reset()
+        if filmingLens != tracksFilmingLens {
+            viewpoint.resetSession()
+            center.cancelPending()
+        } else if !bodyFallback { viewpoint.stopBodyEstimates() }
+        usesBodyFallback = bodyFallback
+        tracksFilmingLens = filmingLens
+        expireStaleTracking(at: CACurrentMediaTime())
+    }
+
     func beginCentering(at now: TimeInterval) {
-        guard state.hasLivePose else { return }
+        guard state.hasLivePose, !tracksFilmingLens else { return }
         center.begin(at: now)
     }
 
     func updateCenter(at now: TimeInterval) {
+        guard !tracksFilmingLens else { return }
         center.advance(at: now,eyeX: state.hasLivePose ? viewpoint.filter.position?.x : nil,
                        lastTracked: viewpoint.filter.lastTracked)
     }
@@ -312,6 +349,7 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
         previousFrame = -1
         lastSlot = -1
         interrupted = false
+        landmarks.reset()
         viewpoint.interrupt()
     }
 
@@ -360,26 +398,38 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
         return true
     }
 
-    /// Read one pose per new camera frame. No image buffers, anchors, or frames
-    /// are retained by the game, written to disk, or transmitted.
+    /// Face sampling runs on the display thread. Optional body inference uses one
+    /// frame at a time on a worker queue. Camera images are processed on device.
     func update(mount: CameraMount, orientation: UIInterfaceOrientation, now: TimeInterval) {
         guard let session else { return }
         guard let frame = session.currentFrame, frame.timestamp > previousFrame else { return }
         previousFrame = frame.timestamp
-        guard let face = frame.anchors.first(where: { ($0 as? ARFaceAnchor)?.isTracked == true }) as? ARFaceAnchor else { return }
-        let expression = face.blendShapes
-        let eyesClosed = (expression[.eyeBlinkLeft]?.floatValue ?? 0) > 0.85 &&
-                         (expression[.eyeBlinkRight]?.floatValue ?? 0) > 0.85
+        let face = tracksFilmingLens ? nil : frame.anchors.first { ($0 as? ARFaceAnchor)?.isTracked == true } as? ARFaceAnchor
+        guard face != nil || usesBodyFallback || tracksFilmingLens else { return }
         let view: simd_float4x4
+        var rotationAngle: CGFloat?
         if #available(iOS 27, *), let angle = session.viewRotationAngle {
+            rotationAngle = angle
             view = frame.camera.viewMatrix(viewRotationAngle: angle)
         } else {
             guard orientation != .unknown else { return }
             view = frame.camera.viewMatrix(for: orientation)
         }
-        viewpoint.observe(id: face.identifier,face: face.transform,left: face.leftEyeTransform,
-                          right: face.rightEyeTransform,eyesClosed: eyesClosed,view: view,
-                          mount: mount,captured: frame.timestamp,now: now)
+        var referenceEye: SIMD3<Float>?
+        if let face {
+            let expression = face.blendShapes
+            let closed = (expression[.eyeBlinkLeft]?.floatValue ?? 0) > 0.85 &&
+                         (expression[.eyeBlinkRight]?.floatValue ?? 0) > 0.85
+            referenceEye = viewpoint.observe(id: face.identifier,face: face.transform,left: face.leftEyeTransform,
+                                             right: face.rightEyeTransform,eyesClosed: closed,view: view,
+                                             mount: mount,captured: frame.timestamp,now: now)
+        }
+        guard usesBodyFallback || tracksFilmingLens else { return }
+        let filmingLens = tracksFilmingLens
+        landmarks.sample(frame: frame,orientation: orientation,angle: rotationAngle,view: view,
+                             anchorID: face?.identifier,eye: referenceEye,filmingLens: filmingLens) { [weak self] position,captured in
+            self?.viewpoint.observeLandmark(position,filmingLens: filmingLens,mount: mount,captured: captured,now: CACurrentMediaTime())
+        }
     }
 
     func session(_ session: ARSession, didFailWithError error: Error) {
@@ -389,6 +439,7 @@ final class EyeAlignment: NSObject, ARSessionDelegate {
     func sessionWasInterrupted(_ session: ARSession) {
         guard session === self.session else { return }
         interrupted = true
+        landmarks.reset()
         viewpoint.interrupt()
         center.cancelPending()
         state = eye == nil ? .searching : .holding

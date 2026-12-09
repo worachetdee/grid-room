@@ -107,7 +107,11 @@ final class FaceViewpointTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         var options = RoomTrackingOptions(defaults: defaults)
         XCTAssertTrue(options.usesFaceFallback)
+        XCTAssertTrue(options.usesBodyFallback)
+        XCTAssertFalse(options.tracksFilmingLens)
         XCTAssertTrue(options.keepsRoomVisible)
+        defaults.set(false,forKey: "useFaceTrackingFallback")
+        XCTAssertFalse(RoomTrackingOptions(defaults: defaults).usesBodyFallback)
         for useFace in [false,true] {
             options.usesFaceFallback = useFace
             for keepVisible in [false,true] {

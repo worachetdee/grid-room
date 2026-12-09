@@ -26,11 +26,19 @@ open GridRoom.xcodeproj
 - **Drag the amber cube** by a visible face and slide it across the hinge in either direction. Release it on the lower glass, then lean left and right. The floor outline stays in place while your viewpoint changes which faces you see. Both halves use the same eye position.
 - **Manual preview** starts with the camera off. Drag empty grid space to lean, drag vertically to change eye height, and pinch to change distance.
 - **Start tracking** requests front-camera access. Sit straight and tap **Center view** to capture your horizontal centre after two seconds. Tracking and filtering run on the device. The app discards camera frames after use.
-- **Tune → Face & head fallback** uses your face position and head rotation when the eye readings drop out. The status reads **Face estimate** while this is active. Turn it off for eyes-only updates.
-- **Tune → Keep room visible** keeps both screens clear and the cube draggable when tracking drops out. The view holds the last known position until tracking returns. Before the first reading, it uses the manual viewpoint. Turn this switch off to show the upper-screen blur during acquisition and after 0.8 seconds of tracking loss. Both switches default to on and are saved independently.
+- **Tune → Face & head fallback** uses your face position and head rotation when the eye readings drop out. The status reads **Face estimate** while this is active. Turn off both viewer fallbacks for eyes-only updates.
+- **Tune → Shoulder & torso fallback** follows the midpoint of two visible shoulders. While your face is visible, the app learns your proportions. If it also sees your hips, it can keep estimating from the hips alone. **Body estimate** identifies this lower-precision viewpoint.
+- **Tune → Keep room visible** keeps both screens clear and the cube draggable when tracking drops out. The view holds the last known position until tracking returns. Before the first reading, it uses the manual viewpoint. Turn this switch off to show the upper-screen blur during acquisition and after 0.8 seconds of tracking loss. On a fresh install, both viewer fallbacks and **Keep room visible** are on. An upgrade preserves an existing eyes-only choice. Each switch persists independently.
 - **Tune** lets you select horizontal, height, or depth offset. Drag the slider for coarse adjustment or tap minus or plus for 1 mm steps within ±150 mm. Positive offsets move the effective viewpoint right, up, or toward the viewer. Lateral sensitivity scales the calibrated sideways lean from 0.25× to 2×. Settings apply live and persist between launches. **Reset tuning** restores zero offsets and 1× sensitivity.
 - The three readouts show the adjusted viewpoint in approximate millimetres relative to the hinge. Conversion uses the estimated physical display scale. **Center view** preserves tuning. In manual mode it returns the simulated viewer to the starting seat.
 - On a Duo the app uses the hardware hinge and inner-camera location. If prompted, tap **Locate inner camera**, then tap beside its lens. On a conventional iPhone or simulator, the tuning panel has a fold preview slider. At full opening the whole room switches to an overhead plan.
+
+## Film a demo with another phone or camera
+
+1. Print the [filming lens card](App/Resources/FilmingLensCard.pdf) at **100%**. Its scale line should measure 50 mm. You can also share or print the PDF from **Tune → Filming camera → Share lens card**.
+2. Cut out the center opening and mount the card flat around the lens you will actually record through. The two codes face the Duo. Keep the recording phone on that lens throughout the shot.
+3. Half-fold the Duo, select **Tune → Filming camera**, close Tune, and tap **Start tracking** if the camera is off. When **Filming lens** appears, move the recording camera sideways. Both screens now project the room from that lens position. Tap **Full screen** on the Duo to hide the controls.
+4. Keep both codes in the Duo's view. If either disappears, the last projection holds until the pair returns. Choose **Tune → Viewer** to return to eye and body tracking.
 
 ## How the hover works
 
@@ -45,6 +53,8 @@ For the projection equations, camera calibration, and a hands-on check of the ef
 | File | Responsibility |
 | --- | --- |
 | [EyeAlignment.swift](Tracking/EyeAlignment.swift) | ARKit session, eye midpoint, camera-to-table mapping, pose filtering, loss handling and seated centering |
+| [UpperBodyTracking.swift](Tracking/UpperBodyTracking.swift) | Vision shoulder and hip detection, calibration and camera-image coordinates |
+| [FilmingLensMarker.swift](Tracking/FilmingLensMarker.swift) | Estimates the recording lens position from the printed marker pair |
 | [FoldLayout.swift](Tracking/FoldLayout.swift) | Physical split, stage rotation, lens location and approximate display scale |
 | [FoldProjection.swift](Tracking/FoldProjection.swift) | Shared hinge geometry, seated viewpoint and transition to a flat display |
 | [RoomProjection.swift](App/RoomProjection.swift) | Eye-dependent cameras for both panes, hinge-aligned projection and inverse touch rays |

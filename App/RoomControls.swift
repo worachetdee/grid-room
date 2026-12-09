@@ -154,7 +154,7 @@ struct RoomControls: View {
                             Label(centerTitle,systemImage: "scope").frame(minHeight: 42)
                                 .padding(.horizontal,12)
                         }.background(.white.opacity(0.10),in: RoundedRectangle(cornerRadius: 10))
-                        .disabled(model.eyeState.enabled && !model.eyeState.hasLivePose || centering)
+                        .disabled(model.eyeState.enabled && (!model.eyeState.hasLivePose || model.trackingOptions.tracksFilmingLens) || centering)
                         .accessibilityIdentifier("center")
                     }.font(.subheadline.weight(.semibold))
                     if model.needsLens && model.eyeState.enabled {
@@ -220,11 +220,29 @@ struct RoomControls: View {
                     .disabled(!model.liveHinge)
             }
             Divider()
-            Toggle("Face & head fallback",isOn: $model.trackingOptions.usesFaceFallback)
-                .accessibilityHint("Use head movement when the eyes are unclear.")
+            Picker("Tracking target",selection: $model.trackingOptions.tracksFilmingLens) {
+                Text("Viewer").tag(false)
+                Text("Filming camera").tag(true)
+            }.pickerStyle(.segmented)
+            if model.trackingOptions.tracksFilmingLens {
+                Text("Center the printed card on the recording lens and face both codes toward the Duo.")
+                    .font(.caption)
+                if let card = Bundle.main.url(forResource: "FilmingLensCard",withExtension: "pdf") {
+                    ShareLink(item: card) { Label("Share lens card",systemImage: "square.and.arrow.up") }
+                }
+            } else {
+                viewerFallbacks
+            }
             Toggle("Keep room visible",isOn: $model.trackingOptions.keepsRoomVisible)
                 .accessibilityHint("Keep the last viewpoint clear while the camera searches.")
         }.font(.subheadline)
+    }
+
+    @ViewBuilder private var viewerFallbacks: some View {
+        Toggle("Face & head fallback",isOn: $model.trackingOptions.usesFaceFallback)
+            .accessibilityHint("Use head movement when the eyes are unclear.")
+        Toggle("Shoulder & torso fallback",isOn: $model.trackingOptions.usesBodyFallback)
+            .accessibilityHint("Estimate your viewpoint from visible shoulders or calibrated hips.")
     }
 
     private func nudge(_ step: Int) -> some View {
@@ -238,10 +256,12 @@ struct RoomControls: View {
     private var hasReadout: Bool { model.eyeState != .permission && model.eyeState != .searching }
     private var mode: String {
         switch model.eyeState {
+        case .filmingLens: return "Filming lens"
         case .following: return "Live eyes"
         case .estimatingFace: return "Face estimate"
-        case .reacquiring: return "Reacquiring face"
-        case .searching, .permission: return "Acquiring eyes"
+        case .estimatingBody: return "Body estimate"
+        case .reacquiring: return model.trackingOptions.tracksFilmingLens ? "Reacquiring markers" : "Reacquiring viewer"
+        case .searching, .permission: return model.trackingOptions.tracksFilmingLens ? "Finding markers" : "Acquiring eyes"
         case .holding: return "Last tracked pose"
         default: return "Manual"
         }
@@ -255,6 +275,14 @@ struct RoomControls: View {
         return "Center view"
     }
     private var hint: String {
+        if model.trackingOptions.tracksFilmingLens {
+            switch model.eyeState {
+            case .holding,.searching,.reacquiring: return "Point both markers toward the Duo."
+            case .off: return "Start tracking to follow the printed lens card."
+            case .filmingLens: return model.eyeState.message
+            default: break
+            }
+        }
         if model.centerStatus == .retry { return "Look toward the camera and center again." }
         if centering { return "Sit straight and hold still." }
         if model.eyeState == .following { return "Drag the cube across the fold, then lean to see its depth." }
